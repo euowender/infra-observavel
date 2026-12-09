@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>infra-observavel — Infrastructure Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>infra-observavel</h1>
+      <p class="subtitle">Infrastructure metrics, alerts and health — updated every 5 seconds</p>
+    </div>
+    <div class="header-status">
+      <span id="health-badge" class="badge badge-unknown">loading</span>
+      <span id="demo-badge" class="badge badge-demo" hidden>demo data</span>
+      <span id="updated-at" class="muted"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="cards" aria-label="Current metrics">
+      <article class="card">
+        <h2>CPU</h2>
+        <p class="value" id="cpu-value">—</p>
+        <div class="bar"><span id="cpu-bar"></span></div>
+        <svg id="cpu-chart" class="chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="CPU history chart"></svg>
+        <p class="muted" id="cpu-stats"></p>
+      </article>
+      <article class="card">
+        <h2>Memory</h2>
+        <p class="value" id="memory-value">—</p>
+        <div class="bar"><span id="memory-bar"></span></div>
+        <svg id="memory-chart" class="chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Memory history chart"></svg>
+        <p class="muted" id="memory-stats"></p>
+      </article>
+      <article class="card">
+        <h2>Disk (fullest)</h2>
+        <p class="value" id="disk-value">—</p>
+        <div class="bar"><span id="disk-bar"></span></div>
+        <svg id="disk-chart" class="chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Disk history chart"></svg>
+        <p class="muted" id="disk-stats"></p>
+      </article>
+      <article class="card">
+        <h2>Load (1 min / CPU)</h2>
+        <p class="value" id="load-value">—</p>
+        <div class="bar"><span id="load-bar"></span></div>
+        <svg id="load-chart" class="chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Load history chart"></svg>
+        <p class="muted" id="load-stats"></p>
+      </article>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Alerts</h2>
+        <table>
+          <thead><tr><th>Rule</th><th>Status</th><th>Value</th><th>Warn / Crit</th></tr></thead>
+          <tbody id="alerts-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </article>
+      <article class="panel">
+        <h2>System</h2>
+        <dl id="system-list" class="system-list"></dl>
+        <h3>Disks</h3>
+        <table>
+          <thead><tr><th>Mount</th><th>Used</th><th>Free</th></tr></thead>
+          <tbody id="disks-body"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Health checks</h2>
+      <table>
+        <thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+        <tbody id="health-body"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <p>Endpoints: <code>/metrics</code> (Prometheus) · <code>/health</code> · <code>/api/v1/metrics</code> · <code>/api/v1/history</code></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
