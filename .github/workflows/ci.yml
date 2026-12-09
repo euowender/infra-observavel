@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pytest
+      - name: Compile sources
+        run: python -m compileall -q src tests scripts
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Smoke check the CLI
+        run: PYTHONPATH=src python -m infra_observavel snapshot --format prometheus | head -n 20
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t infra-observavel:ci .
+      - name: Validate compose file
+        run: docker compose config -q
+      - name: Smoke test container health
+        run: |
+          docker run -d --name infra-ci -p 18080:8080 infra-observavel:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18080/health/live; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:18080/health/ready
+          curl -fsS http://127.0.0.1:18080/metrics | head -n 20
+          docker rm -f infra-ci
