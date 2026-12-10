@@ -1,0 +1,152 @@
+# Recording and alerting rules for the infra-observavel exporter.
+#
+# Thresholds mirror the exporter defaults in src/infra_observavel/config.py
+# (CPU 80/95, memory 85/95, disk 80/90, load per CPU 1.0/2.0). The in-process
+# alert engine uses the same numbers with a sustain window; these rules add
+# Prometheus-side evaluation and Alertmanager notification on top.
+
+groups:
+  - name: infra-observavel.recording
+    interval: 30s
+    rules:
+      - record: infra:load1_per_cpu
+        expr: infra_load1 / clamp_min(infra_cpu_count, 1)
+
+      - record: infra:network_receive_bytes_per_second
+        expr: rate(infra_network_receive_bytes_total[5m])
+
+      - record: infra:network_transmit_bytes_per_second
+        expr: rate(infra_network_transmit_bytes_total[5m])
+
+      - record: infra:memory_used_bytes
+        expr: infra_memory_total_bytes - infra_memory_available_bytes
+
+      - record: infra:disk_max_percent
+        expr: max(infra_disk_percent)
+
+      - record: infra:alerts_firing
+        expr: sum(infra_alert_status >= bool 2)
+
+  - name: infra-observavel.alerts
+    rules:
+      - alert: ExporterDown
+        expr: infra_up == 0 or absent(infra_up)
+        for: 1m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "infra-observavel exporter is down"
+          description: "The exporter on {{ $labels.instance }} has not reported a sample (infra_up is 0 or absent). Current value: {{ $value }}."
+
+      - alert: HighCpuWarning
+        expr: infra_cpu_percent > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: infra-observavel
+        annotations:
+          summary: "CPU utilization above 80% on {{ $labels.instance }}"
+          description: "CPU has been above the warning threshold of 80% for 5 minutes. Current value: {{ $value }}%."
+
+      - alert: HighCpuCritical
+        expr: infra_cpu_percent > 95
+        for: 2m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "CPU utilization above 95% on {{ $labels.instance }}"
+          description: "CPU has been above the critical threshold of 95% for 2 minutes. Current value: {{ $value }}%."
+
+      - alert: HighMemoryWarning
+        expr: infra_memory_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+          service: infra-observavel
+        annotations:
+          summary: "Memory utilization above 85% on {{ $labels.instance }}"
+          description: "Memory has been above the warning threshold of 85% for 5 minutes. Current value: {{ $value }}%."
+
+      - alert: HighMemoryCritical
+        expr: infra_memory_percent > 95
+        for: 2m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "Memory utilization above 95% on {{ $labels.instance }}"
+          description: "Memory has been above the critical threshold of 95% for 2 minutes. Current value: {{ $value }}%."
+
+      - alert: DiskFillingUp
+        expr: infra_disk_percent > 80
+        for: 10m
+        labels:
+          severity: warning
+          service: infra-observavel
+        annotations:
+          summary: "Disk {{ $labels.mount }} above 80% on {{ $labels.instance }}"
+          description: "Disk {{ $labels.mount }} is above the warning threshold of 80%. Current value: {{ $value }}%."
+
+      - alert: DiskFillingUp
+        # Critical either on the hard threshold or when linear prediction
+        # over the last hour says free space runs out within 6 hours.
+        expr: infra_disk_percent > 90 or predict_linear(infra_disk_free_bytes[1h], 6 * 3600) < 0
+        for: 5m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "Disk {{ $labels.mount }} critical or filling within 6h on {{ $labels.instance }}"
+          description: "Disk {{ $labels.mount }} is above 90% or predicted to run out of space within 6 hours. Current value: {{ $value }}."
+
+      - alert: HighLoadPerCpu
+        expr: infra:load1_per_cpu > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: infra-observavel
+        annotations:
+          summary: "Load per CPU above 1.0 on {{ $labels.instance }}"
+          description: "1-minute load per CPU has been above the warning threshold of 1.0 for 5 minutes. Current value: {{ $value }}."
+
+      - alert: HighLoadPerCpu
+        expr: infra:load1_per_cpu > 2
+        for: 2m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "Load per CPU above 2.0 on {{ $labels.instance }}"
+          description: "1-minute load per CPU has been above the critical threshold of 2.0 for 2 minutes. Current value: {{ $value }}."
+
+      - alert: HealthDegraded
+        expr: infra_health_status == 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: infra-observavel
+        annotations:
+          summary: "Composite health is degraded on {{ $labels.instance }}"
+          description: "The exporter's composite health check reports degraded (0.5) for 5 minutes. Current value: {{ $value }}."
+
+      - alert: HealthUnhealthy
+        expr: infra_health_status == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "Composite health is unhealthy on {{ $labels.instance }}"
+          description: "The exporter's composite health check reports unhealthy (0). Current value: {{ $value }}."
+
+      - alert: AlertRuleCritical
+        expr: infra_alert_status >= 3
+        for: 1m
+        labels:
+          severity: critical
+          service: infra-observavel
+        annotations:
+          summary: "Exporter alert rule {{ $labels.rule }} is critical on {{ $labels.instance }}"
+          description: "The in-process alert engine reports rule {{ $labels.rule }} (metric {{ $labels.metric }}) at critical status. Current value: {{ $value }}."

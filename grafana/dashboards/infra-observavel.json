@@ -1,1 +1,408 @@
-{"panels":[{"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"max":100,"min":0,"unit":"percent"}},"gridPos":{"h":8,"w":12,"x":0,"y":0},"targets":[{"expr":"infra_cpu_percent","legendFormat":"cpu"}],"title":"CPU utilization (%)","type":"timeseries"},{"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"max":100,"min":0,"unit":"percent"}},"gridPos":{"h":8,"w":12,"x":12,"y":0},"targets":[{"expr":"infra_memory_percent","legendFormat":"memory"}],"title":"Memory utilization (%)","type":"timeseries"},{"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"max":100,"min":0,"unit":"percent"}},"gridPos":{"h":8,"w":12,"x":0,"y":8},"targets":[{"expr":"infra_disk_percent","legendFormat":"{{mount}}"}],"title":"Disk utilization by mount (%)","type":"timeseries"},{"datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":12,"y":8},"targets":[{"expr":"infra_load1","legendFormat":"load1"},{"expr":"infra_load5","legendFormat":"load5"},{"expr":"infra_load15","legendFormat":"load15"}],"title":"Load average","type":"timeseries"},{"datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":6,"w":6,"x":0,"y":16},"targets":[{"expr":"infra_health_status"}],"title":"Health status (1 = healthy)","type":"stat"},{"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"unit":"s"}},"gridPos":{"h":6,"w":6,"x":6,"y":16},"targets":[{"expr":"infra_uptime_seconds"}],"title":"Host uptime","type":"stat"},{"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"max":3,"min":0}},"gridPos":{"h":6,"w":12,"x":12,"y":16},"targets":[{"expr":"infra_alert_status","legendFormat":"{{rule}}"}],"title":"Alert status per rule (0 ok, 2 warning, 3 critical)","type":"timeseries"}],"refresh":"15s","schemaVersion":39,"time":{"from":"now-1h","to":"now"},"title":"infra-observavel — Host Overview","uid":"infra-observavel","version":1}
+{
+  "title": "infra-observavel \u2014 Host Overview",
+  "uid": "infra-observavel",
+  "tags": [
+    "infra-observavel",
+    "host"
+  ],
+  "timezone": "browser",
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "version": 2,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "CPU utilization (%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "infra_cpu_percent",
+          "legendFormat": "cpu"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "max": 100,
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Memory utilization (%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "infra_memory_percent",
+          "legendFormat": "memory"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "max": 100,
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Disk utilization by mount (%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "infra_disk_percent",
+          "legendFormat": "{{mount}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "max": 100,
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Load average",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "infra_load1",
+          "legendFormat": "load1"
+        },
+        {
+          "expr": "infra_load5",
+          "legendFormat": "load5"
+        },
+        {
+          "expr": "infra_load15",
+          "legendFormat": "load15"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Load per CPU (1 min)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "infra:load1_per_cpu",
+          "legendFormat": "load1/cpu"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Network throughput (bytes/s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "infra:network_receive_bytes_per_second",
+          "legendFormat": "receive"
+        },
+        {
+          "expr": "infra:network_transmit_bytes_per_second",
+          "legendFormat": "transmit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Swap utilization (%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "infra_swap_percent",
+          "legendFormat": "swap"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "max": 100,
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Process count",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "infra_process_count",
+          "legendFormat": "processes"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Disk free space by mount",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "infra_disk_free_bytes",
+          "legendFormat": "{{mount}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Memory (used vs total)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "infra:memory_used_bytes",
+          "legendFormat": "used"
+        },
+        {
+          "expr": "infra_memory_total_bytes",
+          "legendFormat": "total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Alert status per rule (0 ok, 2 warning, 3 critical)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "infra_alert_status",
+          "legendFormat": "{{rule}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "max": 3,
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Health status (1 = healthy)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "infra_health_status",
+          "legendFormat": "health"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Exporter uptime",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "infra_exporter_uptime_seconds",
+          "legendFormat": "exporter uptime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Host uptime",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "infra_uptime_seconds",
+          "legendFormat": "host uptime"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Exporter up",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "infra_up",
+          "legendFormat": "up"
+        }
+      ]
+    }
+  ]
+}

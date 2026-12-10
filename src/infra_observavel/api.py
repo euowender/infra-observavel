@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import __version__
 from .logs import get_logger, log_event
+from .notifications import MAX_BODY_BYTES, InvalidWebhookPayload, parse_alertmanager_payload
 from .prometheus import render_prometheus
 
 _STATIC_FILES = {"index.html", "app.js", "styles.css"}
@@ -105,6 +106,16 @@ def make_handler(state, web_dir: str):
                 )
             elif route == "/api/v1/alerts":
                 self._json(200, {"alerts": [a.to_dict() for a in state.alerts()]})
+            elif route == "/api/v1/alerts/notifications":
+                notifications = state.notifications.list()
+                self._json(
+                    200,
+                    {
+                        "notifications": notifications,
+                        "count": len(notifications),
+                        "capacity": state.notifications.capacity,
+                    },
+                )
             elif route == "/api/v1/system":
                 self._json(200, system_info(state))
             elif route == "/api/v1/history":
@@ -135,10 +146,54 @@ def make_handler(state, web_dir: str):
         def do_HEAD(self):
             self.do_GET()
 
+        def do_POST(self):
+            route = urlparse(self.path).path.rstrip("/") or "/"
+            if route != "/api/v1/alerts/webhook":
+                self._json(405, {"error": "method not allowed"})
+                return
+            self._alertmanager_webhook()
+
+        def _alertmanager_webhook(self):
+            raw_length = self.headers.get("Content-Length")
+            try:
+                length = int(raw_length) if raw_length is not None else -1
+            except ValueError:
+                length = -1
+            if length < 0:
+                self._json(400, {"error": "missing or invalid Content-Length"})
+                return
+            if length > MAX_BODY_BYTES:
+                # Refuse before reading: the connection cannot be reused
+                # safely with an unread oversized body still in flight.
+                self.close_connection = True
+                self._json(413, {"error": "payload too large", "max_bytes": MAX_BODY_BYTES})
+                return
+            body = self.rfile.read(length) if length else b""
+            try:
+                payload = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "body must be valid JSON"})
+                return
+            try:
+                notifications = parse_alertmanager_payload(payload)
+            except InvalidWebhookPayload as error:
+                self._json(400, {"error": str(error)})
+                return
+            stored = state.notifications.add_many(notifications)
+            log_event(
+                logger,
+                logging.WARNING if any(n["status"] == "firing" for n in notifications) else logging.INFO,
+                "alertmanager webhook received",
+                received=len(notifications),
+                stored=stored,
+                alertnames=sorted({n["labels"].get("alertname", "") for n in notifications}),
+                severities=sorted({n["labels"].get("severity", "") for n in notifications}),
+                statuses=sorted({n["status"] for n in notifications}),
+            )
+            self._json(200, {"received": len(notifications), "stored": stored})
+
         def _method_not_allowed(self):
             self._json(405, {"error": "method not allowed"})
-
-        do_POST = _method_not_allowed
         do_PUT = _method_not_allowed
         do_DELETE = _method_not_allowed
         do_PATCH = _method_not_allowed

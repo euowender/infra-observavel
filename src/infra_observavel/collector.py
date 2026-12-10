@@ -10,6 +10,7 @@ from . import alerts as alerts_module
 from . import health as health_module
 from .history import MetricHistory
 from .logs import get_logger, log_event
+from .notifications import NotificationStore
 from .metrics import collect_snapshot
 
 
@@ -18,6 +19,7 @@ class AppState:
         self.config = config
         self.started_at = time.time()
         self.history = MetricHistory(config.history_capacity)
+        self.notifications = NotificationStore()
         self.alert_engine = alerts_module.AlertEngine(alerts_module.default_rules(config))
         self.logger = get_logger()
         self._lock = threading.Lock()

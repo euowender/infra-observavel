@@ -1,6 +1,8 @@
 # infra-observavel
 
-Infrastructure observability stack: a lightweight metrics exporter with threshold alerts, health checks, structured logs, a live dashboard, and a Docker Compose setup with Prometheus and Grafana.
+Infrastructure observability stack: a lightweight metrics exporter with threshold alerts, health checks, structured logs, a live dashboard, Prometheus alerting rules with Alertmanager routing, and a Docker Compose setup with Prometheus, Alertmanager and Grafana.
+
+**Live demo:** https://euowender.github.io/infra-observavel/ — the static dashboard in clearly labelled demo mode (simulated data, no live exporter).
 
 The exporter is written in Python using only the standard library. It reads host metrics from Linux `/proc`, keeps a bounded in-memory time series, evaluates alert rules with a sustain window, and exposes the results as JSON, as a Prometheus scrape target, and through a vanilla JavaScript dashboard.
 
@@ -11,9 +13,13 @@ The exporter is written in Python using only the standard library. It reads host
 - **Alert rules** — CPU, memory, disk, and load-per-CPU thresholds with warning/critical levels. Escalation requires consecutive breaching samples, so single spikes do not page anyone; recovery is immediate.
 - **Health checks** — liveness, readiness, and a composite health report (collector freshness, CPU, memory, disk) with `healthy` / `degraded` / `unhealthy` states mapped to HTTP status codes.
 - **Prometheus exposition** — text format 0.0.4 at `/metrics`, including per-mount disk gauges, network counters, alert status, and composite health.
+- **Prometheus alerting rules** — recording rules (load per CPU, network throughput, memory used, fullest disk, active alert count) and alerts for exporter downtime, CPU, memory, disk filling (including a 6-hour `predict_linear` forecast), load per CPU, degraded/unhealthy health, and critical in-process rules. Thresholds mirror the exporter defaults.
+- **Alertmanager routing** — alerts grouped by name and severity; critical notifications repeat every 30 minutes, warnings every 4 hours, and a firing critical inhibits the warning of the same alert. Everything is delivered to the exporter's own webhook receiver.
+- **Alertmanager webhook receiver** — `POST /api/v1/alerts/webhook` validates Alertmanager v4 payloads (400 on malformed JSON or shape, 413 above 256 KB), stores the last 50 notifications in memory, logs each delivery as a structured event, and exposes them at `GET /api/v1/alerts/notifications` and on the dashboard timeline.
 - **Structured logging** — one JSON object per line, with alert and health transitions logged as events.
-- **Dashboard** — dependency-free HTML/CSS/JS with SVG charts, alert table, and health panel, refreshed every 5 seconds. When the API is unreachable (static hosting), it switches to clearly labelled simulated data.
-- **Docker Compose stack** — exporter, Prometheus (7-day retention), and Grafana with a provisioned datasource and a starter host-overview dashboard.
+- **Dashboard** — dependency-free HTML/CSS/JS in a light "operations desk / blueprint" identity: drafting-paper background with a faint blueprint grid, navy ink, signal-orange and teal accents, serif display type and monospace figures. Semicircular SVG gauges for CPU, memory, disk and load, a tabbed history chart, alert-rule incident cards, a health checklist, a system inventory, and an Alertmanager notification timeline, refreshed every 5 seconds. When the API is unreachable (static hosting), it switches to clearly labelled simulated data, including example notifications.
+- **Docker Compose stack** — exporter, Prometheus (7-day retention, recording and alerting rules loaded), Alertmanager, and Grafana with a provisioned datasource and two dashboards (host overview and alerts & health).
+- **Static demo build** — `scripts/build_pages.py` copies the dashboard into `docs/` for GitHub Pages.
 - **CLI** — `serve`, `snapshot` (JSON or Prometheus format), `check` (exit code 0 healthy, 1 degraded, 2 unhealthy), and `version`.
 
 ## Architecture
@@ -36,6 +42,8 @@ flowchart LR
         I[Prometheus]
         J[Grafana]
         K[CLI check]
+        L[Alertmanager]
+        M[Notification store<br/>last 50, in memory]
     end
     A --> C
     B --> C
@@ -49,19 +57,34 @@ flowchart LR
     G --> I
     I --> J
     F --> K
+    I -->|alerting rules| L
+    L -->|webhook POST| G
+    G --> M
+    M --> H
 ```
 
 ## Quick start
 
-### With Docker Compose (exporter + Prometheus + Grafana)
+### With Docker Compose (exporter + Prometheus + Alertmanager + Grafana)
 
 ```bash
 docker compose up --build
 ```
 
 - Dashboard and API: http://localhost:8080
-- Prometheus: http://localhost:9090
+- Prometheus: http://localhost:9090 (rules under Status → Rules, alerts under Alerts)
+- Alertmanager: http://localhost:9093
 - Grafana: http://localhost:3000 (admin / admin — change the password outside local use)
+
+Firing alerts travel Prometheus → Alertmanager → `POST http://app:8080/api/v1/alerts/webhook` and appear on the dashboard timeline and at `GET /api/v1/alerts/notifications`.
+
+### Static demo (GitHub Pages)
+
+```bash
+python scripts/build_pages.py   # copies web/ into docs/
+```
+
+GitHub Pages serves `docs/` from the main branch at https://euowender.github.io/infra-observavel/. With no exporter reachable, the page runs in labelled demo mode.
 
 ### Without Docker
 
@@ -85,12 +108,15 @@ Requires Python 3.11+. No third-party packages are needed at runtime.
 | `GET /api/v1/system` | Host and exporter information |
 | `GET /api/v1/history?metric=cpu_percent&window=600` | Time series points and windowed statistics |
 | `GET /api/v1/metrics/names` | Available history metric names |
+| `POST /api/v1/alerts/webhook` | Alertmanager v4 webhook receiver (400 invalid payload, 413 body over 256 KB) |
+| `GET /api/v1/alerts/notifications` | Last 50 Alertmanager notifications, newest first |
 
 Example:
 
 ```bash
 curl -s localhost:8080/api/v1/metrics | python -m json.tool
 curl -s localhost:8080/metrics | head -n 30
+curl -s localhost:8080/api/v1/alerts/notifications | python -m json.tool
 ```
 
 ## Configuration
@@ -118,18 +144,18 @@ python -m pytest -q
 PYTHONPATH=src python scripts/smoke_check.py
 ```
 
-The suite covers the `/proc` parsers with fixture data, CPU delta math, history windows and percentiles, alert escalation and recovery, health mapping, Prometheus formatting and label escaping, configuration parsing, structured logs, the HTTP API end to end, and the CLI exit-code contract.
+112 tests cover the `/proc` parsers with fixture data, CPU delta math, history windows and percentiles, alert escalation and recovery, health mapping, Prometheus formatting and label escaping, configuration parsing, structured logs, the HTTP API end to end, the CLI exit-code contract, the Alertmanager webhook (valid, invalid, oversized and bounded-store behaviour), and the stage 2 configuration contracts: required alerts and thresholds, metric references limited to what the exporter emits, Alertmanager severity routing and inhibition, Grafana dashboard structure, Compose wiring, the Pages build, and dashboard element wiring.
 
 ## Project status
 
-Stage 1 (this release): exporter core, alert engine, health checks, Prometheus exposition, dashboard, Docker Compose stack with Prometheus and Grafana provisioning, tests, and CI.
+Stage 1: exporter core, alert engine, health checks, Prometheus exposition, dashboard, Docker Compose stack with Prometheus and Grafana provisioning, tests, and CI.
 
-Stage 2 (planned): Prometheus alerting rules with Alertmanager routing, expanded Grafana dashboards, a static GitHub Pages demonstration, and profile integration.
+Stage 2 (this release): Prometheus recording and alerting rules, Alertmanager routing with severity-based repetition and inhibition, an Alertmanager webhook receiver with a bounded notification store and dashboard timeline, expanded Grafana dashboards (host overview plus alerts & health), a redesigned light blueprint dashboard, and the static GitHub Pages demonstration at https://euowender.github.io/infra-observavel/.
 
 ## Notes and limits
 
 - Metrics come from Linux `/proc`; on other platforms CPU and memory values are unavailable and health checks report that explicitly instead of failing.
-- History is in memory by design. Prometheus is the long-term store in the Compose stack.
+- History and Alertmanager notifications are in memory by design (notifications keep the last 50). Prometheus is the long-term store in the Compose stack; Alertmanager is the notification router, and the webhook receiver is a local, inspectable sink rather than a paging integration.
 - The Grafana admin password in `docker-compose.yml` is a local-development default.
 
 ## License
